@@ -3,24 +3,21 @@
 **Gamified street-camera-spotting platform. For educational purposes only.**
 
 CCatcher lets you tag street cameras (CCTV / IP / Flock) on a map, earn XP for
-your finds, form teams, and climb global leaderboards. Built on free / open
-pieces — **no paid services required**:
+your finds, form teams, and climb global leaderboards.
 
-- **Expo + React Native** (SDK 56) — the app
-- **MapLibre + OpenStreetMap** — the map (open source, no API key)
-- **Firebase (Spark / free tier)** — auth + database
-
-> ⚠️ This project is provided for **educational purposes only**.
+⚠️ This project is provided for **educational purposes only**.
 
 ## Features
-- Username/password accounts (Firebase Auth)
 - Tag cameras with type, view-angle wedge, tags, and a comment
 - Edit/delete your own entries (long-press), public or private visibility
 - Teams: create, invite, join, leave, dissolve, appoint admins
 - Global user + team leaderboards and ranks
 - Dark, pixel-styled UI
 
-## Tech & structure
+
+## For Contributors & Modders
+
+### Tech & structure
 - `app/` — Expo Router screens (`(auth)` and `(tabs)`)
 - `src/firebase.ts` — Firebase init
 - `src/AuthContext.tsx` — auth state + sign up/in/out
@@ -32,7 +29,7 @@ pieces — **no paid services required**:
 > MapLibre is a native module, so the app runs as a **development build**
 > (`npx expo run:android`), **not** in Expo Go.
 
-## Getting started
+### Getting started
 ```bash
 git clone https://github.com/planmarks/<repo>.git
 cd <repo>
@@ -55,7 +52,7 @@ run your own backend:
 npx expo run:android      # builds + installs the dev client, then hot-reloads JS
 ```
 
-## Building for distribution (EAS)
+### Building for distribution (EAS)
 ```bash
 npm install -g eas-cli
 eas login
@@ -67,7 +64,7 @@ eas build -p android --profile production    # signed .aab (Google Play upload)
 Profiles live in `eas.json`. Bump `android.versionCode` (in `app.json`) for each
 Play upload — the production profile auto-increments it.
 
-## Security notes
+### Security notes
 Because the app is open source and the client config is public, the real
 security boundary is the **backend**, not the source:
 
