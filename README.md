@@ -1,56 +1,91 @@
-# Welcome to your Expo app 👋
+# CCatcher
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**Gamified street-camera-spotting platform. For educational purposes only.**
 
-## Get started
+CCatcher lets you tag street cameras (CCTV / IP / Flock) on a map, earn XP for
+your finds, form teams, and climb global leaderboards. Built on free / open
+pieces — **no paid services required**:
 
-1. Install dependencies
+- **Expo + React Native** (SDK 56) — the app
+- **MapLibre + OpenStreetMap** — the map (open source, no API key)
+- **Firebase (Spark / free tier)** — auth + database
 
-   ```bash
-   npm install
-   ```
+> ⚠️ This project is provided for **educational purposes only**.
 
-2. Start the app
+## Features
+- Username/password accounts (Firebase Auth)
+- Tag cameras with type, view-angle wedge, tags, and a comment
+- Edit/delete your own entries (long-press), public or private visibility
+- Teams: create, invite, join, leave, dissolve, appoint admins
+- Global user + team leaderboards and ranks
+- Dark, pixel-styled UI
 
-   ```bash
-   npx expo start
-   ```
+## Tech & structure
+- `app/` — Expo Router screens (`(auth)` and `(tabs)`)
+- `src/firebase.ts` — Firebase init
+- `src/AuthContext.tsx` — auth state + sign up/in/out
+- `src/firestore.ts` — all database reads/writes + scoring
+- `src/geo.ts` — view-wedge math (GeoJSON for MapLibre)
+- `src/theme.ts` — design tokens
+- `firestore.rules` — security rules (publish these in the Firebase console)
 
-In the output, you'll find options to open the app in a
+> MapLibre is a native module, so the app runs as a **development build**
+> (`npx expo run:android`), **not** in Expo Go.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## Getting started
 ```bash
-npm run reset-project
+git clone https://github.com/planmarks/<repo>.git
+cd <repo>
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### Configure your own Firebase project
+The committed `src/firebase.ts` points at the maintainer's Firebase project.
+Firebase **web config is not a secret** (it ships inside every built app), but to
+run your own backend:
 
-### Other setup steps
+1. Create a Firebase project (Spark/free plan) at <https://console.firebase.google.com>.
+2. Add a **Web app** and copy its config into `src/firebase.ts`.
+3. **Authentication → Sign-in method → enable Email/Password.**
+4. **Firestore Database → Create database**, then paste `firestore.rules` into
+   **Firestore → Rules → Publish**.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Run it (development build)
+```bash
+npx expo run:android      # builds + installs the dev client, then hot-reloads JS
+```
 
-## Learn more
+## Building for distribution (EAS)
+```bash
+npm install -g eas-cli
+eas login
+eas build:configure                         # Android
 
-To learn more about developing your project with Expo, look at the following resources:
+eas build -p android --profile preview      # installable .apk (sideload / testers)
+eas build -p android --profile production    # signed .aab (Google Play upload)
+```
+Profiles live in `eas.json`. Bump `android.versionCode` (in `app.json`) for each
+Play upload — the production profile auto-increments it.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Security notes
+Because the app is open source and the client config is public, the real
+security boundary is the **backend**, not the source:
 
-## Join the community
+- **Firestore rules** (`firestore.rules`) gate all data access — keep them
+  published and tight.
+- **Restrict the Firebase API key** in Google Cloud Console → *APIs & Services →
+  Credentials* (limit to your Android app's package + SHA-1, and to the APIs you
+  use).
+- Consider enabling **Firebase App Check** to block requests from outside your
+  app.
+- **Scoring is client-side** (no Cloud Functions on the free plan), so it is not
+  tamper-proof — fine for an educational MVP, not for competitive stakes.
+- The map currently uses raw OpenStreetMap tiles; for a high-traffic deployment
+  switch to a tile provider that permits app usage (e.g. MapTiler) to respect
+  OSM's tile policy.
 
-Join our community of developers creating universal apps.
+## Privacy
+See [`PRIVACY_POLICY.md`](./PRIVACY_POLICY.md).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## License
+[MIT](./LICENSE).

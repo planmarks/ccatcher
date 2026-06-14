@@ -32,6 +32,14 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+
+# secrets / credentials (never commit these)
+google-services.json
+GoogleService-Info.plist
+*-service-account.json
+service-account*.json
+*.keystore
 
 # typescript
 *.tsbuildinfo
