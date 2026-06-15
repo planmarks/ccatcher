@@ -1,5 +1,7 @@
 # CCatcher
 
+![CCatcher Icon](https://raw.githubusercontent.com/planmarks/ccatcher/main/Creatives/icon.png)
+
 **Gamified street-camera-spotting platform. For educational purposes only.**
 
 CCatcher lets you tag street cameras (CCTV / IP / Flock) on a map, earn XP for
@@ -9,9 +11,17 @@ your finds, form teams, and climb global leaderboards.
 
 ## Features
 - Tag cameras with type, view-angle wedge, tags, and a comment
+![Map Screen](https://github.com/planmarks/ccatcher/blob/main/Creatives/ccatcher-map-screen-screenshot.jpg)
+
 - Edit/delete your own entries (long-press), public or private visibility
+![Entry Edit](https://github.com/planmarks/ccatcher/blob/main/Creatives/ccatcher-adding-new-camera-entry-screenshot.jpg)
+
 - Teams: create, invite, join, leave, dissolve, appoint admins
+![Team Screen](https://github.com/planmarks/ccatcher/blob/main/Creatives/ccatcher-team-screen.jpg)
+
 - Global user + team leaderboards and ranks
+- ![Leaderboard](https://github.com/planmarks/ccatcher/blob/main/Creatives/ccatcher-leaderboard-screen.jpg)
+
 - Dark, pixel-styled UI
 
 
@@ -86,3 +96,6 @@ See [`PRIVACY_POLICY.md`](./PRIVACY_POLICY.md).
 
 ## License
 [MIT](./LICENSE).
+
+## Contact Creator
+You can contact me either via e-mail aleks@planmarks.eu or via Instagram @papathought
