@@ -6,6 +6,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   ReactNode,
 } from 'react';
@@ -28,6 +29,7 @@ import {
   deleteAllUserData,
   UserProfile,
 } from './firestore';
+import { levelForScore } from './leveling';
 
 // Usernames are case-insensitive; we lowercase before building the email.
 const EMAIL_DOMAIN = 'cameraspotter.app';
@@ -43,6 +45,8 @@ type AuthValue = {
   signOut: () => Promise<void>;
   changePassword: (next: string) => Promise<void>;
   deleteAccount: (current: string) => Promise<void>;
+  justLeveledUp: number | null;
+  clearLevelUp: () => void;
 };
 
 const AuthContext = createContext<AuthValue | undefined>(undefined);
@@ -51,6 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [justLeveledUp, setJustLeveledUp] = useState<number | null>(null);
+  // Last level we've seen for the signed-in user; null until the first profile
+  // load so we don't congratulate on login.
+  const lastLevel = useRef<number | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -60,13 +68,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
-  // Keep the Firestore profile (score, team, etc.) live while logged in.
+  // Keep the Firestore profile (score, team, etc.) live while logged in, and
+  // fire a one-shot level-up flag whenever the level increases.
   useEffect(() => {
     if (!user) {
       setProfile(null);
+      lastLevel.current = null;
       return;
     }
-    const unsub = watchUserProfile(user.uid, setProfile);
+    const unsub = watchUserProfile(user.uid, (p) => {
+      setProfile(p);
+      if (!p) return;
+      const lvl = levelForScore(p.score);
+      if (lastLevel.current !== null && lvl > lastLevel.current) {
+        setJustLeveledUp(lvl);
+      }
+      lastLevel.current = lvl;
+    });
     return unsub;
   }, [user]);
 
@@ -121,6 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         changePassword,
         deleteAccount,
+        justLeveledUp,
+        clearLevelUp: () => setJustLeveledUp(null),
       }}
     >
       {children}

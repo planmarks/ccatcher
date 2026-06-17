@@ -9,6 +9,7 @@ import {
 } from '@expo-google-fonts/silkscreen';
 import { AuthProvider, useAuth } from '../src/AuthContext';
 import { BootScreen } from '../src/components/boot-screen';
+import { LevelUpModal } from '../src/components/level-up-modal';
 
 // Keep the native splash up until the JS boot screen is ready to take over.
 SplashScreen.preventAutoHideAsync();
@@ -41,7 +42,12 @@ function RootNavigation() {
   }, [user, booting, segments]);
 
   if (booting) return <BootScreen />;
-  return <Slot />;
+  return (
+    <>
+      <Slot />
+      <LevelUpModal />
+    </>
+  );
 }
 
 export default function RootLayout() {

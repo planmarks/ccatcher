@@ -21,14 +21,70 @@ import {
   arrayUnion,
   arrayRemove,
   writeBatch,
+  runTransaction,
 } from 'firebase/firestore';
 import { db } from './firebase';
 
 export const POINTS_PER_CAMERA = 10;
+export const POINTS_PER_LIKE = 2;
+export const DISLIKES_TO_DELETE = 10;
 
 // ---- Types -----------------------------------------------------------------
 
-export type CameraType = 'CCTV' | 'IP' | 'Flock';
+export type CameraType =
+  | 'Genetec'
+  | 'Motorola/Vigilant'
+  | 'Leonardo/ELSAG'
+  | 'Neology'
+  | 'Rekor'
+  | 'Axis Communications'
+  | 'ShotSpotter'
+  | 'Flock Raven';
+
+export const CAMERA_TYPES: CameraType[] = [
+  'Genetec',
+  'Motorola/Vigilant',
+  'Leonardo/ELSAG',
+  'Neology',
+  'Rekor',
+  'Axis Communications',
+  'ShotSpotter',
+  'Flock Raven',
+];
+
+// Old stored type values -> current names, so pre-update entries still render.
+const LEGACY_TYPE: Record<string, CameraType> = {
+  CCTV: 'Genetec',
+  IP: 'Motorola/Vigilant',
+  Flock: 'Flock Raven',
+};
+
+export type MountType =
+  | 'Post'
+  | 'Wall'
+  | 'Ceiling'
+  | 'Street Lamp'
+  | 'Traffic Signal'
+  | 'Roof'
+  | 'Gantry'
+  | 'Doorbell'
+  | 'Postmachine';
+
+export const MOUNT_TYPES: MountType[] = [
+  'Post',
+  'Wall',
+  'Ceiling',
+  'Street Lamp',
+  'Traffic Signal',
+  'Roof',
+  'Gantry',
+  'Doorbell',
+  'Postmachine',
+];
+
+/** One field-of-view wedge: a direction plus its width (FOV°) and length (m). */
+export type CameraAngle = { bearing: number; width: number; length: number };
+
 export type Visibility = 'public' | 'private';
 
 export type Camera = {
@@ -37,12 +93,32 @@ export type Camera = {
   type: CameraType;
   latitude: number;
   longitude: number;
-  bearing: number; // degrees, 0 = North
+  angles: CameraAngle[];
+  mountType: MountType;
   tags: { government: boolean; private: boolean; ir: boolean; trail: boolean };
   comment: string;
   visibility: Visibility;
+  likes: number;
+  dislikes: number;
   createdAt?: any;
 };
+
+/** Fill in defaults / migrate legacy fields so older docs still render. */
+export function normalizeCamera(id: string, data: any): Camera {
+  const angles: CameraAngle[] =
+    Array.isArray(data.angles) && data.angles.length
+      ? data.angles
+      : [{ bearing: data.bearing ?? 0, width: 45, length: 60 }];
+  return {
+    ...data,
+    id,
+    type: LEGACY_TYPE[data.type] ?? data.type,
+    angles,
+    mountType: data.mountType ?? 'Post',
+    likes: data.likes ?? 0,
+    dislikes: data.dislikes ?? 0,
+  };
+}
 
 export type UserProfile = {
   uid: string;
@@ -131,9 +207,13 @@ export async function setVisibility(uid: string, visibility: Visibility) {
 
 // ---- Cameras ---------------------------------------------------------------
 
-export async function addCamera(cam: Camera) {
+export async function addCamera(
+  cam: Omit<Camera, 'id' | 'likes' | 'dislikes' | 'createdAt'>
+) {
   const ref = await addDoc(collection(db, 'cameras'), {
     ...cam,
+    likes: 0,
+    dislikes: 0,
     createdAt: serverTimestamp(),
   });
   // Award points to the user (and their team, if any).
@@ -149,10 +229,17 @@ export async function addCamera(cam: Camera) {
   return ref.id;
 }
 
-/** Edit an existing camera. Editing never changes score. */
+/** Edit an existing camera (incl. repositioning). Editing never changes score. */
 export type CameraEdit = Pick<
   Camera,
-  'type' | 'bearing' | 'tags' | 'comment' | 'visibility'
+  | 'type'
+  | 'mountType'
+  | 'angles'
+  | 'tags'
+  | 'comment'
+  | 'visibility'
+  | 'latitude'
+  | 'longitude'
 >;
 export async function updateCamera(cameraId: string, fields: CameraEdit) {
   await updateDoc(doc(db, 'cameras', cameraId), { ...fields });
@@ -180,6 +267,58 @@ export async function deleteCamera(
   await batch.commit();
 }
 
+// ---- Votes (like / dislike) ------------------------------------------------
+
+/** The current user's vote on a camera: 1 = like, -1 = dislike, 0 = none. */
+export async function getCameraVote(
+  cameraId: string,
+  uid: string
+): Promise<1 | -1 | 0> {
+  const snap = await getDoc(doc(db, 'cameras', cameraId, 'votes', uid));
+  return snap.exists() ? (snap.data().value as 1 | -1) : 0;
+}
+
+/**
+ * Cast (or change/clear) the current user's vote on a camera.
+ *  - You cannot vote on your own entry (enforced in UI + rules).
+ *  - Each like grants the owner POINTS_PER_LIKE; removing it takes them back.
+ *  - At DISLIKES_TO_DELETE unique dislikes the entry is removed (false flag).
+ * One vote per user is guaranteed by keying the vote doc on the user's uid.
+ */
+export async function voteCamera(
+  camera: Camera,
+  voterUid: string,
+  next: 1 | -1 | 0
+) {
+  const camRef = doc(db, 'cameras', camera.id!);
+  const voteRef = doc(db, 'cameras', camera.id!, 'votes', voterUid);
+  const ownerRef = doc(db, 'users', camera.ownerId);
+
+  const dislikes = await runTransaction(db, async (tx) => {
+    const camSnap = await tx.get(camRef);
+    if (!camSnap.exists()) return 0;
+    const voteSnap = await tx.get(voteRef);
+    const prev = voteSnap.exists() ? (voteSnap.data().value as number) : 0;
+    let likes = camSnap.data().likes ?? 0;
+    let dis = camSnap.data().dislikes ?? 0;
+    if (prev !== next) {
+      if (prev === 1) likes--;
+      if (prev === -1) dis--;
+      if (next === 1) likes++;
+      if (next === -1) dis++;
+      const likeDelta = (next === 1 ? 1 : 0) - (prev === 1 ? 1 : 0);
+      if (likeDelta !== 0)
+        tx.update(ownerRef, { score: increment(likeDelta * POINTS_PER_LIKE) });
+      if (next === 0) tx.delete(voteRef);
+      else tx.set(voteRef, { value: next, voterUid });
+      tx.update(camRef, { likes, dislikes: dis });
+    }
+    return dis;
+  });
+
+  if (dislikes >= DISLIKES_TO_DELETE) await deleteDoc(camRef).catch(() => {});
+}
+
 /**
  * Streams cameras the current user is allowed to see: all public cameras
  * plus their own private ones. (Two listeners merged client-side, because
@@ -200,14 +339,14 @@ export function watchVisibleCameras(
   const unsubPublic = onSnapshot(
     query(collection(db, 'cameras'), where('visibility', '==', 'public')),
     (snap) => {
-      publicCams = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Camera) }));
+      publicCams = snap.docs.map((d) => normalizeCamera(d.id, d.data()));
       emit();
     }
   );
   const unsubMine = onSnapshot(
     query(collection(db, 'cameras'), where('ownerId', '==', uid)),
     (snap) => {
-      myCams = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Camera) }));
+      myCams = snap.docs.map((d) => normalizeCamera(d.id, d.data()));
       emit();
     }
   );

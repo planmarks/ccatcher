@@ -20,6 +20,7 @@ import {
   Visibility,
 } from '../../src/firestore';
 import { colors, fonts } from '../../src/theme';
+import { levelInfo } from '../../src/leveling';
 
 export default function Profile() {
   const { user, profile, signOut, changePassword, deleteAccount } = useAuth();
@@ -52,6 +53,8 @@ export default function Profile() {
   }, [profile?.score, profile?.teamId]);
 
   if (!user || !profile) return null;
+
+  const lvl = levelInfo(profile.score);
 
   const handleRename = async () => {
     if (!newName.trim()) return;
@@ -106,6 +109,17 @@ export default function Profile() {
       <Text style={styles.title}>Profile</Text>
       <Text style={styles.xp}>{profile.score}XP</Text>
       <Text style={styles.username}>{profile.username}</Text>
+
+      {/* Level + progress to the next level */}
+      <View style={styles.levelRow}>
+        <Text style={styles.levelText}>Level {lvl.level}</Text>
+        <Text style={styles.levelHint}>
+          {lvl.intoLevel}/{lvl.span} XP to Level {lvl.level + 1}
+        </Text>
+      </View>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${Math.round(lvl.progress * 100)}%` }]} />
+      </View>
 
       <View style={styles.kvBlock}>
         <KV label="Global Rank" value={rank ? `#${rank}` : '—'} />
@@ -196,7 +210,12 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.pixel, fontSize: 26, color: colors.text },
   xp: { fontFamily: fonts.pixel, fontSize: 44, color: colors.accent, marginTop: 8 },
   username: { fontSize: 18, color: colors.text, marginTop: 8, marginBottom: 4 },
-  kvBlock: { marginTop: 6 },
+  levelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 },
+  levelText: { color: colors.accent, fontWeight: '800', fontSize: 16 },
+  levelHint: { color: colors.placeholder, fontSize: 12 },
+  progressTrack: { height: 8, borderRadius: 4, backgroundColor: colors.card, marginTop: 6, overflow: 'hidden' },
+  progressFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+  kvBlock: { marginTop: 14 },
   kvRow: { flexDirection: 'row', marginBottom: 4 },
   kvLabel: { width: 130, color: colors.text, fontSize: 15 },
   kvValue: { flex: 1, color: colors.accent, fontSize: 15, fontWeight: '600' },
