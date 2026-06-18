@@ -123,10 +123,10 @@ export default function Login() {
 
       <View style={styles.footer}>
         <Text style={styles.footerLink} onPress={() => openLink(LINKS.github)}>
-          GitHub Link
+          GitHub
         </Text>
         <Text style={styles.footerLink} onPress={() => openLink(LINKS.privacy)}>
-          Privacy Policy Link
+          Privacy
         </Text>
       </View>
     </KeyboardAvoidingView>

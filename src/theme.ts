@@ -26,3 +26,7 @@ export const fonts = {
 
 // Shown on the boot + login screens. Not a semver — purely a display label.
 export const APP_VERSION = '0.1A';
+
+// Consistent top padding for the screen-title element across all tab screens
+// (clears the status bar with breathing room).
+export const SCREEN_TOP = 64;

@@ -18,7 +18,7 @@ import {
   UserProfile,
   Team,
 } from '../../src/firestore';
-import { colors, fonts } from '../../src/theme';
+import { colors, fonts, SCREEN_TOP } from '../../src/theme';
 
 type Tab = 'users' | 'teams';
 
@@ -136,7 +136,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20, paddingTop: 20 },
+  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20, paddingTop: SCREEN_TOP },
   title: { fontFamily: fonts.pixel, fontSize: 26, color: colors.text, marginBottom: 16 },
   card: {
     flexDirection: 'row', gap: 28, borderWidth: 1, borderColor: colors.accent,

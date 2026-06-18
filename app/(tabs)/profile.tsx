@@ -7,24 +7,22 @@ import {
   Pressable,
   StyleSheet,
   ScrollView,
+  Switch,
   Alert,
 } from 'react-native';
 import { useAuth } from '../../src/AuthContext';
 import {
-  updateUsername,
   setVisibility,
   deleteAllEntries,
   getTeam,
   getUserGlobalRank,
   getTeamGlobalRank,
-  Visibility,
 } from '../../src/firestore';
-import { colors, fonts } from '../../src/theme';
+import { colors, fonts, SCREEN_TOP } from '../../src/theme';
 import { levelInfo } from '../../src/leveling';
 
 export default function Profile() {
   const { user, profile, signOut, changePassword, deleteAccount } = useAuth();
-  const [newName, setNewName] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
 
@@ -32,7 +30,6 @@ export default function Profile() {
   const [teamName, setTeamName] = useState<string | null>(null);
   const [teamRank, setTeamRank] = useState<number | null>(null);
 
-  // Recompute ranks whenever score/team changes.
   useEffect(() => {
     if (!profile) return;
     let alive = true;
@@ -56,21 +53,10 @@ export default function Profile() {
 
   const lvl = levelInfo(profile.score);
 
-  const handleRename = async () => {
-    if (!newName.trim()) return;
-    try {
-      await updateUsername(user.uid, newName.trim());
-      setNewName('');
-      Alert.alert('Done', 'Username updated.');
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
-    }
-  };
-
-  const toggleVisibility = async () => {
-    const next: Visibility = profile.visibility === 'public' ? 'private' : 'public';
-    await setVisibility(user.uid, next).catch((e) => Alert.alert('Error', e.message));
-  };
+  const toggleVisibility = (next: boolean) =>
+    setVisibility(user.uid, next ? 'public' : 'private').catch((e) =>
+      Alert.alert('Error', e.message)
+    );
 
   const handlePassword = async () => {
     if (!newPw) return;
@@ -101,16 +87,14 @@ export default function Profile() {
       'Enter your current password to delete your account.',
       (pw) => deleteAccount(pw).catch((e) => Alert.alert('Error', e.message)),
       'secure-text'
-    ) ??
-    Alert.alert('Delete account', 'Re-enter your password to confirm deletion.');
+    ) ?? Alert.alert('Delete account', 'Re-enter your password to confirm deletion.');
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20 }}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Profile</Text>
       <Text style={styles.xp}>{profile.score}XP</Text>
       <Text style={styles.username}>{profile.username}</Text>
 
-      {/* Level + progress to the next level */}
       <View style={styles.levelRow}>
         <Text style={styles.levelText}>Level {lvl.level}</Text>
         <Text style={styles.levelHint}>
@@ -132,32 +116,20 @@ export default function Profile() {
       </View>
 
       <Text style={styles.section}>Profile Settings</Text>
-      <Text style={styles.label}>Change Username</Text>
-      <View style={styles.row}>
-        <TextInput
-          style={styles.input}
-          placeholder="New Username"
-          placeholderTextColor={colors.placeholder}
-          autoCapitalize="none"
-          value={newName}
-          onChangeText={setNewName}
+
+      <View style={styles.toggleRow}>
+        <Text style={styles.toggleLabel}>Public Profile</Text>
+        <Switch
+          value={profile.visibility === 'public'}
+          onValueChange={toggleVisibility}
+          trackColor={{ true: colors.accent, false: '#3a3d52' }}
+          thumbColor="#ffffff"
         />
-        <Pressable style={styles.btn} onPress={handleRename}>
-          <Text style={styles.btnText}>Change</Text>
-        </Pressable>
       </View>
 
-      <Text style={styles.label}>Visibility</Text>
-      <Pressable style={styles.toggle} onPress={toggleVisibility}>
-        <Text style={styles.toggleText}>
-          {profile.visibility === 'public' ? 'Public' : 'Private'} — tap to switch
-        </Text>
-      </Pressable>
-
-      <Text style={styles.section}>Privacy Settings</Text>
-      <Text style={styles.label}>Change Password</Text>
+      <Text style={styles.pwLabel}>Change Password</Text>
       <TextInput
-        style={styles.inputFull}
+        style={styles.input}
         placeholder="New Password"
         placeholderTextColor={colors.placeholder}
         secureTextEntry
@@ -165,29 +137,42 @@ export default function Profile() {
         onChangeText={setNewPw}
       />
       <TextInput
-        style={styles.inputFull}
+        style={styles.input}
         placeholder="Confirm Password"
         placeholderTextColor={colors.placeholder}
         secureTextEntry
         value={confirmPw}
         onChangeText={setConfirmPw}
       />
-      <Pressable style={[styles.btn, styles.btnInline]} onPress={handlePassword}>
-        <Text style={styles.btnText}>Change</Text>
+      <Pressable style={styles.changeBtn} onPress={handlePassword}>
+        <Text style={styles.changeBtnText}>Change</Text>
       </Pressable>
 
-      <Pressable
-        onPress={() =>
-          confirmDanger('Delete all your map entries?', () =>
-            deleteAllEntries(user.uid, profile.teamId)
-          )
-        }
-      >
-        <Text style={styles.dangerLink}>Delete all Entries</Text>
-      </Pressable>
-      <Pressable onPress={handleDeleteAccount}>
-        <Text style={styles.dangerLink}>Delete Profile</Text>
-      </Pressable>
+      <View style={styles.dangerBlock}>
+        <Pressable
+          onPress={() =>
+            confirmDanger('Delete all your map entries?', () =>
+              deleteAllEntries(user.uid, profile.teamId)
+            )
+          }
+        >
+          <Text style={styles.dangerLink}>Delete all Entries</Text>
+        </Pressable>
+        <Text style={styles.warning}>
+          Beware, this action will DELETE all your entries and remove your XP. This
+          action can’t be undone.
+        </Text>
+      </View>
+
+      <View style={styles.dangerBlock}>
+        <Pressable onPress={handleDeleteAccount}>
+          <Text style={styles.dangerLink}>Delete Profile</Text>
+        </Pressable>
+        <Text style={styles.warning}>
+          Beware, this action will DELETE everything related to your profile. This
+          action can’t be undone.
+        </Text>
+      </View>
 
       <Pressable style={styles.signOut} onPress={signOut}>
         <Text style={styles.signOutText}>Sign out</Text>
@@ -207,35 +192,34 @@ function KV({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: 20, paddingTop: SCREEN_TOP, paddingBottom: 48 },
   title: { fontFamily: fonts.pixel, fontSize: 26, color: colors.text },
-  xp: { fontFamily: fonts.pixel, fontSize: 44, color: colors.accent, marginTop: 8 },
-  username: { fontSize: 18, color: colors.text, marginTop: 8, marginBottom: 4 },
-  levelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 },
+  xp: { fontFamily: fonts.pixel, fontSize: 44, color: colors.accent, marginTop: 32 },
+  username: { fontSize: 18, color: colors.text, marginTop: 10 },
+  levelRow: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 12,
+  },
   levelText: { color: colors.accent, fontWeight: '800', fontSize: 16 },
   levelHint: { color: colors.placeholder, fontSize: 12 },
   progressTrack: { height: 8, borderRadius: 4, backgroundColor: colors.card, marginTop: 6, overflow: 'hidden' },
   progressFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  kvBlock: { marginTop: 14 },
-  kvRow: { flexDirection: 'row', marginBottom: 4 },
+  kvBlock: { marginTop: 30 },
+  kvRow: { flexDirection: 'row', marginBottom: 6 },
   kvLabel: { width: 130, color: colors.text, fontSize: 15 },
   kvValue: { flex: 1, color: colors.accent, fontSize: 15, fontWeight: '600' },
-  section: { fontSize: 20, color: colors.text, fontWeight: '800', marginTop: 30, marginBottom: 12 },
-  label: { color: colors.text, fontWeight: '700', marginBottom: 8 },
-  row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  section: { fontSize: 22, color: colors.text, fontWeight: '800', marginTop: 44, marginBottom: 16 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  toggleLabel: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  pwLabel: { color: colors.text, fontWeight: '800', fontSize: 16, marginTop: 36, marginBottom: 12 },
   input: {
-    flex: 1, backgroundColor: colors.inputBg, borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 11, color: colors.inputText, fontSize: 15,
-  },
-  inputFull: {
     backgroundColor: colors.inputBg, borderRadius: 10, marginBottom: 10,
     paddingHorizontal: 14, paddingVertical: 11, color: colors.inputText, fontSize: 15,
   },
-  btn: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 11 },
-  btnInline: { alignSelf: 'flex-start' },
-  btnText: { color: colors.onAccent, fontWeight: '800' },
-  toggle: { backgroundColor: colors.card, borderRadius: 10, padding: 14, marginTop: 4 },
-  toggleText: { color: colors.accent, fontWeight: '700' },
-  dangerLink: { color: colors.danger, fontWeight: '800', fontStyle: 'italic', fontSize: 16, marginTop: 22 },
-  signOut: { marginTop: 32, marginBottom: 40 },
+  changeBtn: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10, alignSelf: 'flex-start' },
+  changeBtnText: { color: colors.onAccent, fontWeight: '800' },
+  dangerBlock: { marginTop: 40 },
+  dangerLink: { color: colors.danger, fontWeight: '800', fontStyle: 'italic', fontSize: 16 },
+  warning: { color: '#878787', fontSize: 12, marginTop: 6, lineHeight: 17 },
+  signOut: { marginTop: 40 },
   signOutText: { color: colors.linkMuted, fontWeight: '600' },
 });

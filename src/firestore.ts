@@ -90,11 +90,13 @@ export type Visibility = 'public' | 'private';
 export type Camera = {
   id?: string;
   ownerId: string;
-  type: CameraType;
+  // Usually one of CAMERA_TYPES, but a user-supplied "Other" value is allowed.
+  type: string;
   latitude: number;
   longitude: number;
   angles: CameraAngle[];
-  mountType: MountType;
+  // Usually one of MOUNT_TYPES, but a user-supplied "Other" value is allowed.
+  mountType: string;
   tags: { government: boolean; private: boolean; ir: boolean; trail: boolean };
   comment: string;
   visibility: Visibility;
@@ -146,6 +148,14 @@ export type Team = {
 export async function isUsernameTaken(usernameLower: string) {
   const snap = await getDoc(doc(db, 'usernames', usernameLower));
   return snap.exists();
+}
+
+/** Resolve a username (lowercased) to its uid, or null if no such user. */
+export async function lookupUsername(
+  usernameLower: string
+): Promise<string | null> {
+  const snap = await getDoc(doc(db, 'usernames', usernameLower));
+  return snap.exists() ? (snap.data().uid as string) : null;
 }
 
 export async function createUserProfile(
